@@ -35,10 +35,7 @@ func ValidatePassword(pass string) (string, error) {
 func HashPassword(pass string) (string, error) {
 	pass, err := ValidatePassword(pass)
 	if err != nil {
-		if errors.Is(err, ErrInvalidPassword) {
-			return "", ErrInvalidPassword
-		}
-		return "", err
+		return "", ErrInvalidPassword
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(pass), bcrypt.DefaultCost)
 	if err != nil {

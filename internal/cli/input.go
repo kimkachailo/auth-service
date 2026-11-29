@@ -13,7 +13,7 @@ import (
 )
 
 type EmailFinder interface {
-	SearchEmail(string) (domain.User, error)
+	FindByEmail(string) (domain.User, error)
 }
 
 func ReadRegistrationData(db EmailFinder) (string, string, error) {
@@ -37,7 +37,7 @@ func ReadRegistrationData(db EmailFinder) (string, string, error) {
 			}
 		}
 
-		if _, err = db.SearchEmail(validatedEmailAddress); err == nil {
+		if _, err = db.FindByEmail(validatedEmailAddress); err == nil {
 			fmt.Println("This e-mail already exists")
 			continue
 		}
@@ -45,7 +45,7 @@ func ReadRegistrationData(db EmailFinder) (string, string, error) {
 			return "", "", err
 		}
 
-		fmt.Println("Password hint. Use 8–72 characters (Latin letters, digits, and !@#$%^&*). Include at least one uppercase letter, one digit, and one symbol.")
+		fmt.Println("Password hint. Use 8-72 characters (Latin letters, digits, and !@#$%^&*). Include at least one uppercase letter, one digit, and one symbol.")
 		fmt.Print("Enter your password: ")
 		if !scanner.Scan() {
 			if err := scanner.Err(); err != nil {

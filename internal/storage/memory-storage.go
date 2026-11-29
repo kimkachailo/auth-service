@@ -18,12 +18,12 @@ func NewDatabase() *Database {
 	}
 }
 
-func (d *Database) AddUser(emailAddress string, hash string, timeStamp string) error {
+func (d *Database) AddUser(emailAddress string, hash string, timeStamp string) (domain.User, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for _, v := range d.storage {
 		if v.Email == emailAddress {
-			return domain.ErrEmailAlreadyExists
+			return domain.User{}, domain.ErrEmailAlreadyExists
 		}
 	}
 	d.counterID++
@@ -33,10 +33,10 @@ func (d *Database) AddUser(emailAddress string, hash string, timeStamp string) e
 		PasswordHash: hash,
 		CreatedAt:    timeStamp,
 	}
-	return nil
+	return d.storage[d.counterID], nil
 }
 
-func (d *Database) SearchID(ID int) (domain.User, error) {
+func (d *Database) FindByID(ID int) (domain.User, error) {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	v, ok := d.storage[ID]
@@ -46,7 +46,7 @@ func (d *Database) SearchID(ID int) (domain.User, error) {
 	return domain.User{}, domain.ErrUserNotFound
 }
 
-func (d *Database) SearchEmail(emailAddress string) (domain.User, error) {
+func (d *Database) FindByEmail(emailAddress string) (domain.User, error) {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	for k, v := range d.storage {

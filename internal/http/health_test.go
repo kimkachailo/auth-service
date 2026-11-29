@@ -7,10 +7,12 @@ import (
 	"testing"
 
 	myhttp "github.com/kimkachailo/auth-service/internal/http"
+	"github.com/kimkachailo/auth-service/internal/storage"
 )
 
 func TestHealthRoute(t *testing.T) {
-	mux := myhttp.NewRouter()
+	db := storage.NewDatabase()
+	mux := myhttp.NewRouter(db)
 
 	tests := []struct {
 		name   string

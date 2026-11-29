@@ -12,10 +12,10 @@ import (
 func createUser(t *testing.T, email string, hash string, timeStamp string) *storage.Database {
 	t.Helper()
 	db := storage.NewDatabase()
-	if err := db.AddUser(email, hash, timeStamp); err != nil {
+	if _, err := db.AddUser(email, hash, timeStamp); err != nil {
 		t.Fatalf("add user: got %v; want nil", err)
 	}
-	user, err := db.SearchEmail(email)
+	user, err := db.FindByEmail(email)
 	if err != nil {
 		t.Errorf("search email: got %v; want nil", err)
 	}
@@ -29,24 +29,24 @@ func TestStorage(t *testing.T) {
 	t.Run("add and search", func(t *testing.T) {
 		db := createUser(t, "user@example.com", "hash", "timeStamp")
 
-		if _, err := db.SearchEmail("missing@example.com"); !errors.Is(err, domain.ErrUserNotFound) {
+		if _, err := db.FindByEmail("missing@example.com"); !errors.Is(err, domain.ErrUserNotFound) {
 			t.Errorf("search email: got %v; want %v", err, domain.ErrUserNotFound)
 		}
-		user, err := db.SearchID(1)
+		user, err := db.FindByID(1)
 		if err != nil {
 			t.Errorf("search id: got %v; want nil", err)
 		}
 		if user.ID != 1 {
 			t.Fatalf("search id: got %d; want 1", user.ID)
 		}
-		if _, err := db.SearchID(1111); !errors.Is(err, domain.ErrUserNotFound) {
+		if _, err := db.FindByID(1111); !errors.Is(err, domain.ErrUserNotFound) {
 			t.Errorf("search id: got %v; want %v", err, domain.ErrUserNotFound)
 		}
 
 	})
 	t.Run("add duplicate", func(t *testing.T) {
 		db := createUser(t, "user@example.com", "someHash", "timeStamp")
-		err := db.AddUser("user@example.com", "someHash", "timeStamp")
+		_, err := db.AddUser("user@example.com", "someHash", "timeStamp")
 		if err == nil {
 			t.Fatalf("add duplicate: got nil; want %v", domain.ErrEmailAlreadyExists)
 		}
@@ -63,7 +63,7 @@ func TestStorage(t *testing.T) {
 		for i := 0; i < 5; i++ {
 			go func(j int) {
 				defer wg.Done()
-				err := db.AddUser("same@example.com", "hash", "timeStamp")
+				_, err := db.AddUser("same@example.com", "hash", "timeStamp")
 				if err != nil {
 					result[j] = err
 				}

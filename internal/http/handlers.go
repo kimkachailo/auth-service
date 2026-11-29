@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -9,7 +10,10 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/kimkachailo/auth-service/internal/domain"
 	"github.com/kimkachailo/auth-service/internal/email"
+	"github.com/kimkachailo/auth-service/internal/hash"
+	"github.com/kimkachailo/auth-service/internal/service"
 )
 
 func health(w http.ResponseWriter, r *http.Request) {
@@ -26,63 +30,97 @@ func health(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func echo(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 1024*1024)
-	mediaT, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mediaT != "application/json" {
-		http.Error(w, "unsupported media type", http.StatusUnsupportedMediaType)
-		return
-	}
-
-	var input struct {
-		Email string `json:"email"`
-	}
-
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&input); err != nil {
-		http.Error(w, "invalid JSON", http.StatusBadRequest)
-		return
-	}
-
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		http.Error(w, "expected one JSON value", http.StatusBadRequest)
-		return
-	}
-
-	validatedEmail, err := email.Validate(input.Email)
-	if err != nil {
-		http.Error(w, email.ErrInvalidEmail.Error(), http.StatusBadRequest)
-		return
-	}
-	input.Email = validatedEmail
-
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(input); err != nil {
-		log.Printf("write echo response: %v", err)
-	}
-
-}
-
 func welcomePage(w http.ResponseWriter, r *http.Request) {
-	w.Header().Add("Server", "Go") // add header field
+	w.Header().Add("Server", "Go")
 	w.Write([]byte("Welcome to auth-service"))
 }
 
 func getUserInfo(w http.ResponseWriter, r *http.Request) {
 	userID, err := strconv.Atoi(r.PathValue("userID"))
 	if err != nil || userID < 0 {
-		http.NotFound(w, r) // response with 404 error
+		http.NotFound(w, r)
 		return
 	}
-	fmt.Fprintf(w, "Information about user with ID: %d", userID) // http.ResponseWriter implemets io.Writer. w can be passed to io.Writer
+
+	var output struct {
+		ID        int    `json:"id"`
+		Email     string `json:"email"`
+		CreatedAt string `json:"created"`
+	}
+	output.ID = userID
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(output); err != nil {
+		log.Printf("write echo response: %v", err)
+	}
+
+	fmt.Fprintf(w, "Information about user with ID: %d", userID)
 }
 
-func postSignUp(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json") // changed header field, json type should be set explicitly as it's defined as string automaticly
-	w.Write([]byte(`{"email" : "test@gmail.com"}`))    // `...` is for raw string literal, not need to shield and use \n
+func postSignUp(db service.UserAdder) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 8*1024)
+		mediaT, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaT != "application/json" {
+			http.Error(w, "unsupported media type", http.StatusUnsupportedMediaType)
+			return
+		}
+
+		var input struct {
+			Email    string `json:"email"`
+			Password string `json:"password"`
+		}
+
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+
+		if err := decoder.Decode(&input); err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+				return
+			}
+			http.Error(w, "invalid JSON", http.StatusBadRequest)
+			return
+		}
+
+		var extra any
+		if err := decoder.Decode(&extra); err != io.EOF {
+			http.Error(w, "expected one JSON value", http.StatusBadRequest)
+			return
+		}
+
+		user, err := service.SignUp(input.Email, input.Password, db)
+		if err != nil {
+			if errors.Is(err, email.ErrInvalidEmail) {
+				http.Error(w, email.ErrInvalidEmail.Error(), http.StatusBadRequest)
+				return
+			}
+			if errors.Is(err, hash.ErrInvalidPassword) {
+				http.Error(w, hash.ErrInvalidPassword.Error(), http.StatusBadRequest)
+				return
+			}
+			if errors.Is(err, domain.ErrEmailAlreadyExists) {
+				http.Error(w, domain.ErrEmailAlreadyExists.Error(), http.StatusConflict)
+				return
+			}
+			log.Printf("signup failed: %v", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+
+		var output struct {
+			ID    int    `json:"id"`
+			Email string `json:"email"`
+		}
+		output.ID = user.ID
+		output.Email = user.Email
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		if err := json.NewEncoder(w).Encode(output); err != nil {
+			log.Printf("write signup response: %v", err)
+		}
+
+	}
 }
 
 func deleteUser(w http.ResponseWriter, r *http.Request) {

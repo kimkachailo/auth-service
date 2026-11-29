@@ -2,7 +2,6 @@ package email
 
 import (
 	"errors"
-	"fmt"
 	"net/mail"
 	"strings"
 )
@@ -18,7 +17,7 @@ func Validate(email string) (string, error) {
 	}
 	addr, err := mail.ParseAddress(email)
 	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrInvalidEmail, err)
+		return "", ErrInvalidEmail
 	}
 	if addr.Address != email {
 		return "", ErrInvalidEmail
