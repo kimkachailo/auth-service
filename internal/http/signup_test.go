@@ -20,7 +20,6 @@ func (failingDB) AddUser(_, _, _ string) (domain.User, error) {
 
 func TestSignUp(t *testing.T) {
 	t.Run("failedDB", func(t *testing.T) {
-		//mux := myhttp.NewRouter(failingDB{})
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(`{"email":"test@example.com","password":"Testpass123!"}`))
 		req.Header.Set("Content-Type", "application/json")
 
