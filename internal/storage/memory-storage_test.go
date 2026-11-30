@@ -15,7 +15,7 @@ func createUser(t *testing.T, email string, hash string, timeStamp string) *stor
 	if _, err := db.AddUser(email, hash, timeStamp); err != nil {
 		t.Fatalf("add user: got %v; want nil", err)
 	}
-	user, err := db.FindByEmail(email)
+	user, err := db.FindUserByEmail(email)
 	if err != nil {
 		t.Errorf("search email: got %v; want nil", err)
 	}
@@ -29,17 +29,17 @@ func TestStorage(t *testing.T) {
 	t.Run("add and search", func(t *testing.T) {
 		db := createUser(t, "user@example.com", "hash", "timeStamp")
 
-		if _, err := db.FindByEmail("missing@example.com"); !errors.Is(err, domain.ErrUserNotFound) {
+		if _, err := db.FindUserByEmail("missing@example.com"); !errors.Is(err, domain.ErrUserNotFound) {
 			t.Errorf("search email: got %v; want %v", err, domain.ErrUserNotFound)
 		}
-		user, err := db.FindByID(1)
+		user, err := db.FindUserByID(1)
 		if err != nil {
 			t.Errorf("search id: got %v; want nil", err)
 		}
 		if user.ID != 1 {
 			t.Fatalf("search id: got %d; want 1", user.ID)
 		}
-		if _, err := db.FindByID(1111); !errors.Is(err, domain.ErrUserNotFound) {
+		if _, err := db.FindUserByID(1111); !errors.Is(err, domain.ErrUserNotFound) {
 			t.Errorf("search id: got %v; want %v", err, domain.ErrUserNotFound)
 		}
 

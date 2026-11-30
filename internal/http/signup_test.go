@@ -1,4 +1,4 @@
-package http_test
+package http
 
 import (
 	"encoding/json"
@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/kimkachailo/auth-service/internal/domain"
-	myhttp "github.com/kimkachailo/auth-service/internal/http"
 	"github.com/kimkachailo/auth-service/internal/storage"
 )
 
@@ -18,14 +17,15 @@ type failingDB struct{}
 func (failingDB) AddUser(_, _, _ string) (domain.User, error) {
 	return domain.User{}, errors.New("storage unavailable")
 }
+
 func TestSignUp(t *testing.T) {
 	t.Run("failedDB", func(t *testing.T) {
-		mux := myhttp.NewRouter(failingDB{})
+		//mux := myhttp.NewRouter(failingDB{})
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(`{"email":"test@example.com","password":"Testpass123!"}`))
 		req.Header.Set("Content-Type", "application/json")
 
 		rr := httptest.NewRecorder()
-		mux.ServeHTTP(rr, req)
+		postSignUp(failingDB{}).ServeHTTP(rr, req)
 
 		res := rr.Result()
 		defer res.Body.Close()
@@ -36,7 +36,7 @@ func TestSignUp(t *testing.T) {
 	})
 
 	t.Run("normalDB", func(t *testing.T) {
-		mux := myhttp.NewRouter(storage.NewDatabase())
+		mux := NewRouter(storage.NewDatabase())
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(`{"email":"test@example.com","password":"Testpass123!"}`))
 		req.Header.Set("Content-Type", "application/json")
 
@@ -113,7 +113,7 @@ func TestSignUp(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			mux := myhttp.NewRouter(storage.NewDatabase())
+			mux := NewRouter(storage.NewDatabase())
 			req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(tt.body))
 			rr := httptest.NewRecorder()
 			req.Header.Set("Content-Type", "application/json")

@@ -3,12 +3,9 @@ package http
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"log"
-	"mime"
 	"net/http"
-	"strconv"
+	"time"
 
 	"github.com/kimkachailo/auth-service/internal/domain"
 	"github.com/kimkachailo/auth-service/internal/email"
@@ -16,7 +13,7 @@ import (
 	"github.com/kimkachailo/auth-service/internal/service"
 )
 
-func health(w http.ResponseWriter, r *http.Request) {
+func getHealth(w http.ResponseWriter, r *http.Request) {
 	response := struct {
 		Status string `json:"status"`
 	}{
@@ -26,69 +23,20 @@ func health(w http.ResponseWriter, r *http.Request) {
 
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("write health response: %v", err)
-
 	}
 }
 
-func welcomePage(w http.ResponseWriter, r *http.Request) {
+func getWelcomePage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Add("Server", "Go")
 	w.Write([]byte("Welcome to auth-service"))
 }
 
-func getUserInfo(w http.ResponseWriter, r *http.Request) {
-	userID, err := strconv.Atoi(r.PathValue("userID"))
-	if err != nil || userID < 0 {
-		http.NotFound(w, r)
-		return
-	}
-
-	var output struct {
-		ID        int    `json:"id"`
-		Email     string `json:"email"`
-		CreatedAt string `json:"created"`
-	}
-	output.ID = userID
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(output); err != nil {
-		log.Printf("write echo response: %v", err)
-	}
-
-	fmt.Fprintf(w, "Information about user with ID: %d", userID)
-}
-
 func postSignUp(db service.UserAdder) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, 8*1024)
-		mediaT, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if err != nil || mediaT != "application/json" {
-			http.Error(w, "unsupported media type", http.StatusUnsupportedMediaType)
+		input, ok := readCredentials(w, r)
+		if !ok {
 			return
 		}
-
-		var input struct {
-			Email    string `json:"email"`
-			Password string `json:"password"`
-		}
-
-		decoder := json.NewDecoder(r.Body)
-		decoder.DisallowUnknownFields()
-
-		if err := decoder.Decode(&input); err != nil {
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
-				http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
-				return
-			}
-			http.Error(w, "invalid JSON", http.StatusBadRequest)
-			return
-		}
-
-		var extra any
-		if err := decoder.Decode(&extra); err != io.EOF {
-			http.Error(w, "expected one JSON value", http.StatusBadRequest)
-			return
-		}
-
 		user, err := service.SignUp(input.Email, input.Password, db)
 		if err != nil {
 			if errors.Is(err, email.ErrInvalidEmail) {
@@ -123,6 +71,58 @@ func postSignUp(db service.UserAdder) http.HandlerFunc {
 	}
 }
 
+func postLogin(db service.LoginStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		input, ok := readCredentials(w, r)
+		if !ok {
+			return
+		}
+		token, expiresAt, err := service.Login(input.Email, input.Password, db)
+		if err != nil {
+			if errors.Is(err, service.ErrWrongEmailOrPass) {
+				http.Error(w, service.ErrWrongEmailOrPass.Error(), http.StatusUnauthorized)
+				return
+			}
+			log.Printf("login failed: %v", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+
+		var output struct {
+			Token     string    `json:"token"`
+			ExpiresAt time.Time `json:"expiresAt"`
+		}
+		output.Token = token
+		output.ExpiresAt = expiresAt
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		if err := json.NewEncoder(w).Encode(output); err != nil {
+			log.Printf("write login response: %v", err)
+		}
+	}
+
+}
+
+/* TODO
+func getUserInfo(w http.ResponseWriter, r *http.Request) {
+	userID, err := strconv.Atoi(r.PathValue("userID"))
+	if err != nil || userID < 1 {
+		http.NotFound(w, r)
+		return
+	}
+
+	var output struct {
+		ID        int    `json:"id"`
+		Email     string `json:"email"`
+		CreatedAt string `json:"created"`
+	}
+	output.ID = userID
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(output); err != nil {
+		log.Printf("write echo response: %v", err)
+	}
+}
+
 func deleteUser(w http.ResponseWriter, r *http.Request) {
 	userID, err := strconv.Atoi(r.PathValue("userID"))
 	if err != nil || userID < 0 {
@@ -131,3 +131,4 @@ func deleteUser(w http.ResponseWriter, r *http.Request) {
 	}
 	fmt.Fprintf(w, "User with ID: %d was deleted", userID)
 }
+*/

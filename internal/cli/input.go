@@ -13,7 +13,7 @@ import (
 )
 
 type EmailFinder interface {
-	FindByEmail(string) (domain.User, error)
+	FindUserByEmail(string) (domain.User, error)
 }
 
 func ReadRegistrationData(db EmailFinder) (string, string, error) {
@@ -37,7 +37,7 @@ func ReadRegistrationData(db EmailFinder) (string, string, error) {
 			}
 		}
 
-		if _, err = db.FindByEmail(validatedEmailAddress); err == nil {
+		if _, err = db.FindUserByEmail(validatedEmailAddress); err == nil {
 			fmt.Println("This e-mail already exists")
 			continue
 		}
