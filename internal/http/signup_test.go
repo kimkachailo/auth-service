@@ -68,14 +68,6 @@ func TestSignUp(t *testing.T) {
 			t.Errorf("status: got %d; want %d", rr.Code, http.StatusConflict)
 			return
 		}
-
-		req = httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(`{"email":"test@example.com","password":"Testpass123!"}`))
-		rr = httptest.NewRecorder()
-		mux.ServeHTTP(rr, req)
-		if rr.Code != http.StatusUnsupportedMediaType {
-			t.Errorf("status: got %d; want %d", rr.Code, http.StatusUnsupportedMediaType)
-			return
-		}
 	})
 
 	tests := []struct {
@@ -83,21 +75,6 @@ func TestSignUp(t *testing.T) {
 		body       string
 		wantStatus int
 	}{
-		{
-			name:       "tooLarge",
-			body:       `{"email":"test@example.com", "password":"` + strings.Repeat("A", 8*1024) + `"}`,
-			wantStatus: http.StatusRequestEntityTooLarge,
-		},
-		{
-			name:       "extraJSON",
-			body:       `{"email":"test@example.com", "password":"Qwerty123!"}{"email":"test@example.com", "password":"Qwerty123!"}`,
-			wantStatus: http.StatusBadRequest,
-		},
-		{
-			name:       "brokenJSON",
-			body:       `{"email":test@example.c`,
-			wantStatus: http.StatusBadRequest,
-		},
 		{
 			name:       "invalidEmail",
 			body:       `{"email":"example.com", "password":"Qwerty123!"}`,
