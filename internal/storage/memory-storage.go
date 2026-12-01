@@ -77,8 +77,8 @@ func (d *Database) FindSession(token string) (domain.Session, error) {
 	return session, nil
 }
 
-func (d *Database) DeleteSession(token string) {
+func (d *Database) DeleteSession(tokenHash [32]byte) {
 	d.smu.Lock()
 	defer d.smu.Unlock()
-	delete(d.sessions, sha256.Sum256([]byte(token)))
+	delete(d.sessions, tokenHash)
 }

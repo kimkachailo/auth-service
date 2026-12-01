@@ -12,6 +12,7 @@ type authStore interface {
 	service.LoginStore
 	SessionFinder
 	FindUserByID(ID int) (domain.User, error)
+	DeleteSession(tokenHash [32]byte)
 }
 
 func NewRouter(db authStore) *http.ServeMux {
@@ -21,9 +22,6 @@ func NewRouter(db authStore) *http.ServeMux {
 	mux.HandleFunc("POST /signup", postSignUp(db))
 	mux.HandleFunc("POST /login", postLogin(db))
 	mux.Handle("GET /me", ExtractToken(db, getMe(db)))
-	/* TODO
-	mux.HandleFunc("GET /users/{userID}", getUserInfo)
-	mux.HandleFunc("DELETE /users/{userID}", deleteUser)
-	*/
+	mux.Handle("POST /logout", ExtractToken(db, postLogOut(db)))
 	return mux
 }

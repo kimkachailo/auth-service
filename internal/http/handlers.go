@@ -105,13 +105,13 @@ func postLogin(db service.LoginStore) http.HandlerFunc {
 
 func getMe(db authStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		userID, ok := r.Context().Value(userIDkey{}).(int)
+		session, ok := r.Context().Value(sessionKey{}).(domain.Session)
 		if !ok {
-			log.Print("getMe: missing user ID in context")
+			log.Print("getMe: missing session in context")
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
-		user, err := db.FindUserByID(userID)
+		user, err := db.FindUserByID(session.UserID)
 		if err != nil {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
@@ -129,37 +129,20 @@ func getMe(db authStore) http.HandlerFunc {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		if err := json.NewEncoder(w).Encode(output); err != nil {
-			log.Printf("write // me response: %v", err)
+			log.Printf("write /me response: %v", err)
 		}
 	}
 }
 
-/* TODO
-func getUserInfo(w http.ResponseWriter, r *http.Request) {
-	userID, err := strconv.Atoi(r.PathValue("userID"))
-	if err != nil || userID < 1 {
-		http.NotFound(w, r)
-		return
-	}
-
-	var output struct {
-		ID        int    `json:"id"`
-		Email     string `json:"email"`
-		CreatedAt string `json:"created"`
-	}
-	output.ID = userID
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(output); err != nil {
-		log.Printf("write echo response: %v", err)
+func postLogOut(db authStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		session, ok := r.Context().Value(sessionKey{}).(domain.Session)
+		if !ok {
+			log.Print("postLogOut: missing session in context")
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		db.DeleteSession(session.TokenHash)
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
-
-func deleteUser(w http.ResponseWriter, r *http.Request) {
-	userID, err := strconv.Atoi(r.PathValue("userID"))
-	if err != nil || userID < 0 {
-		http.NotFound(w, r)
-		return
-	}
-	fmt.Fprintf(w, "User with ID: %d was deleted", userID)
-}
-*/

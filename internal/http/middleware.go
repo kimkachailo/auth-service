@@ -13,7 +13,7 @@ type SessionFinder interface {
 	FindSession(token string) (domain.Session, error)
 }
 
-type userIDkey struct{}
+type sessionKey struct{}
 
 func ExtractToken(db SessionFinder, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +32,7 @@ func ExtractToken(db SessionFinder, next http.Handler) http.Handler {
 			http.Error(w, domain.ErrSessionNotFound.Error(), http.StatusUnauthorized)
 			return
 		}
-		ctx := context.WithValue(r.Context(), userIDkey{}, session.UserID)
+		ctx := context.WithValue(r.Context(), sessionKey{}, session)
 		r = r.WithContext(ctx)
 		next.ServeHTTP(w, r)
 	})
