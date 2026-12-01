@@ -103,6 +103,37 @@ func postLogin(db service.LoginStore) http.HandlerFunc {
 
 }
 
+func getMe(db authStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID, ok := r.Context().Value(userIDkey{}).(int)
+		if !ok {
+			log.Print("getMe: missing user ID in context")
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+		user, err := db.FindUserByID(userID)
+		if err != nil {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+
+		}
+
+		var output struct {
+			ID        int    `json:"id"`
+			Email     string `json:"email"`
+			CreatedAt string `json:"createdAt"`
+		}
+		output.ID = user.ID
+		output.Email = user.Email
+		output.CreatedAt = user.CreatedAt
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		if err := json.NewEncoder(w).Encode(output); err != nil {
+			log.Printf("write // me response: %v", err)
+		}
+	}
+}
+
 /* TODO
 func getUserInfo(w http.ResponseWriter, r *http.Request) {
 	userID, err := strconv.Atoi(r.PathValue("userID"))
