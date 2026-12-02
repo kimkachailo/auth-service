@@ -13,7 +13,11 @@ type (
 		Auth Auth
 	}
 	HTTP struct {
-		Addr string `yaml:"addr"`
+		Addr              string        `yaml:"addr"`
+		MaxHeaderKiB      int           `yaml:"maxHeaderKiB"`
+		ReadHeaderTimeout time.Duration `yaml:"readHeaderTimeout"`
+		ReadTimeout       time.Duration `yaml:"readTimeout"`
+		WriteTimeout      time.Duration `yaml:"writeTimeout"`
 	}
 	Auth struct {
 		TTL time.Duration `yaml:"ttl"`

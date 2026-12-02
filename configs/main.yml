@@ -1,4 +1,8 @@
 http:
   addr: ":8000"
+  maxHeaderKiB: 16
+  readHeaderTimeout: 5s
+  readTimeout: 10s
+  writeTimeout: 10s
 auth:
   ttl: 1h

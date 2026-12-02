@@ -8,13 +8,15 @@ import (
 	"net/http"
 )
 
+const maxCredentialsBodyBytes = 8 * 1024
+
 type credentials struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
 
 func readCredentials(w http.ResponseWriter, r *http.Request) (credentials, bool) {
-	r.Body = http.MaxBytesReader(w, r.Body, 8*1024)
+	r.Body = http.MaxBytesReader(w, r.Body, maxCredentialsBodyBytes)
 	mediaT, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaT != "application/json" {
 		http.Error(w, "unsupported media type", http.StatusUnsupportedMediaType)
