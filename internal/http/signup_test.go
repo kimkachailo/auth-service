@@ -7,8 +7,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kimkachailo/auth-service/internal/domain"
+	"github.com/kimkachailo/auth-service/internal/service"
 	"github.com/kimkachailo/auth-service/internal/storage"
 )
 
@@ -35,7 +37,9 @@ func TestSignUp(t *testing.T) {
 	})
 
 	t.Run("normalDB", func(t *testing.T) {
-		mux := NewRouter(storage.NewDatabase())
+		db := storage.NewDatabase()
+		loginService := service.NewLoginService(db, time.Hour)
+		mux := NewRouter(db, loginService)
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(`{"email":"test@example.com","password":"Testpass123!"}`))
 		req.Header.Set("Content-Type", "application/json")
 
@@ -89,7 +93,9 @@ func TestSignUp(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			mux := NewRouter(storage.NewDatabase())
+			db := storage.NewDatabase()
+			loginService := service.NewLoginService(db, time.Hour)
+			mux := NewRouter(db, loginService)
 			req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(tt.body))
 			rr := httptest.NewRecorder()
 			req.Header.Set("Content-Type", "application/json")

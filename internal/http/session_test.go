@@ -60,7 +60,8 @@ func checkProfile(t *testing.T, mux http.Handler, token string) {
 
 func TestSessionLifecycle(t *testing.T) {
 	db := storage.NewDatabase()
-	mux := myhttp.NewRouter(db)
+	loginService := service.NewLoginService(db, time.Hour)
+	mux := myhttp.NewRouter(db, loginService)
 	_, err := service.SignUp("test@example.com", "Test12345!", db)
 	if err != nil {
 		t.Fatal("signup failed")

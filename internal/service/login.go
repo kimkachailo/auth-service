@@ -16,9 +16,21 @@ type LoginStore interface {
 	AddSession(session domain.Session)
 }
 
+type LoginService struct {
+	db  LoginStore
+	ttl time.Duration
+}
+
+func NewLoginService(db LoginStore, ttl time.Duration) *LoginService {
+	return &LoginService{
+		db:  db,
+		ttl: ttl,
+	}
+}
+
 var ErrWrongEmailOrPass error = errors.New("wrong email or password")
 
-func Login(emailAddress string, password string, db LoginStore) (string, time.Time, error) {
+func (l LoginService) Login(emailAddress string, password string) (string, time.Time, error) {
 	validatedAddress, err := email.Validate(emailAddress)
 	if err != nil {
 		if errors.Is(err, email.ErrInvalidEmail) {
@@ -26,7 +38,7 @@ func Login(emailAddress string, password string, db LoginStore) (string, time.Ti
 		}
 		return "", time.Time{}, err
 	}
-	user, err := db.FindUserByEmail(validatedAddress)
+	user, err := l.db.FindUserByEmail(validatedAddress)
 	if err != nil {
 		if errors.Is(err, domain.ErrUserNotFound) {
 			return "", time.Time{}, ErrWrongEmailOrPass
@@ -42,7 +54,7 @@ func Login(emailAddress string, password string, db LoginStore) (string, time.Ti
 
 	token := rand.Text()
 	createdAt := time.Now()
-	expiresAt := createdAt.Add(time.Hour * 24)
+	expiresAt := createdAt.Add(l.ttl)
 	tokenHash := sha256.Sum256([]byte(token))
 	session := domain.Session{
 		TokenHash: tokenHash,
@@ -51,6 +63,6 @@ func Login(emailAddress string, password string, db LoginStore) (string, time.Ti
 		ExpiresAt: expiresAt,
 	}
 
-	db.AddSession(session)
+	l.db.AddSession(session)
 	return token, expiresAt, nil
 }

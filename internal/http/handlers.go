@@ -3,7 +3,7 @@ package http
 import (
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -22,7 +22,7 @@ func getHealth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("write health response: %v", err)
+		slog.Error("write response failed", "route", "/health", "err", err)
 	}
 }
 
@@ -51,7 +51,7 @@ func postSignUp(db service.UserAdder) http.HandlerFunc {
 				http.Error(w, domain.ErrEmailAlreadyExists.Error(), http.StatusConflict)
 				return
 			}
-			log.Printf("signup failed: %v", err)
+			slog.Error("signup failed", "route", "/signup", "err", err)
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
@@ -65,25 +65,25 @@ func postSignUp(db service.UserAdder) http.HandlerFunc {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		if err := json.NewEncoder(w).Encode(output); err != nil {
-			log.Printf("write signup response: %v", err)
+			slog.Error("write response failed", "route", "/signup", "err", err)
 		}
 
 	}
 }
 
-func postLogin(db service.LoginStore) http.HandlerFunc {
+func postLogin(loginService *service.LoginService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		input, ok := readCredentials(w, r)
 		if !ok {
 			return
 		}
-		token, expiresAt, err := service.Login(input.Email, input.Password, db)
+		token, expiresAt, err := loginService.Login(input.Email, input.Password)
 		if err != nil {
 			if errors.Is(err, service.ErrWrongEmailOrPass) {
 				http.Error(w, service.ErrWrongEmailOrPass.Error(), http.StatusUnauthorized)
 				return
 			}
-			log.Printf("login failed: %v", err)
+			slog.Error("login failed", "route", "/login", "err", err)
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
@@ -97,7 +97,7 @@ func postLogin(db service.LoginStore) http.HandlerFunc {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		if err := json.NewEncoder(w).Encode(output); err != nil {
-			log.Printf("write login response: %v", err)
+			slog.Error("write response failed", "route", "/login", "err", err)
 		}
 	}
 
@@ -107,7 +107,7 @@ func getMe(db authStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		session, ok := r.Context().Value(sessionKey{}).(domain.Session)
 		if !ok {
-			log.Print("getMe: missing session in context")
+			slog.Error("missing session from context", "route", "/me")
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}
@@ -115,7 +115,6 @@ func getMe(db authStore) http.HandlerFunc {
 		if err != nil {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
-
 		}
 
 		var output struct {
@@ -129,7 +128,7 @@ func getMe(db authStore) http.HandlerFunc {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		if err := json.NewEncoder(w).Encode(output); err != nil {
-			log.Printf("write /me response: %v", err)
+			slog.Error("write response failed", "route", "/me", "err", err)
 		}
 	}
 }
@@ -138,7 +137,7 @@ func postLogOut(db authStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		session, ok := r.Context().Value(sessionKey{}).(domain.Session)
 		if !ok {
-			log.Print("postLogOut: missing session in context")
+			slog.Error("missing session from context", "route", "/logout")
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 			return
 		}

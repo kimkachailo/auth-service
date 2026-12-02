@@ -1,16 +1,22 @@
 package app
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 
+	"github.com/kimkachailo/auth-service/internal/config"
 	myhttp "github.com/kimkachailo/auth-service/internal/http"
+	"github.com/kimkachailo/auth-service/internal/service"
 	"github.com/kimkachailo/auth-service/internal/storage"
 )
 
-func RunServer(db *storage.Database) {
-	handler := myhttp.NewRouter(db)
-	log.Print("starting server on :8080")
-	err := http.ListenAndServe(":8080", handler)
-	log.Fatal(err)
+func Run(db *storage.Database) error {
+	cfg, err := config.Init()
+	if err != nil {
+		return err
+	}
+	loginService := service.NewLoginService(db, cfg.Auth.TTL)
+	handler := myhttp.NewRouter(db, loginService)
+	slog.Info("starting server", "addr", cfg.HTTP.Addr)
+	return http.ListenAndServe(cfg.HTTP.Addr, handler)
 }

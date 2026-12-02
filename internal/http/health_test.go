@@ -5,15 +5,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	myhttp "github.com/kimkachailo/auth-service/internal/http"
+	"github.com/kimkachailo/auth-service/internal/service"
 	"github.com/kimkachailo/auth-service/internal/storage"
 )
 
 func TestHealthRoute(t *testing.T) {
 	db := storage.NewDatabase()
-	mux := myhttp.NewRouter(db)
-
+	loginService := service.NewLoginService(db, time.Hour)
+	mux := myhttp.NewRouter(db, loginService)
 	tests := []struct {
 		name   string
 		method string
