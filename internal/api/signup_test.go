@@ -1,4 +1,4 @@
-package http
+package api_test
 
 import (
 	"encoding/json"
@@ -9,15 +9,28 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kimkachailo/auth-service/internal/api"
 	"github.com/kimkachailo/auth-service/internal/domain"
+	"github.com/kimkachailo/auth-service/internal/repository"
 	"github.com/kimkachailo/auth-service/internal/service"
-	"github.com/kimkachailo/auth-service/internal/storage"
 )
 
-type failingDB struct{}
+type failingDB struct {
+	*repository.UserMemory
+}
 
 func (failingDB) AddUser(_, _, _ string) (domain.User, error) {
 	return domain.User{}, errors.New("storage unavailable")
+}
+
+func muxInit(t *testing.T) http.Handler {
+	t.Helper()
+	userRepo := repository.NewUserRepo()
+	sessionRepo := repository.NewSessionRepo(1 * time.Hour)
+	authService := service.NewAuthService(userRepo, sessionRepo)
+	handler := api.NewHandler(authService)
+	mux := handler.Routes()
+	return mux
 }
 
 func TestSignUp(t *testing.T) {
@@ -26,7 +39,10 @@ func TestSignUp(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 
 		rr := httptest.NewRecorder()
-		postSignUp(failingDB{}).ServeHTTP(rr, req)
+		authService := service.NewAuthService(failingDB{}, &repository.SessionMemory{})
+		handler := api.NewHandler(authService)
+		mux := handler.Routes()
+		mux.ServeHTTP(rr, req)
 
 		res := rr.Result()
 		defer res.Body.Close()
@@ -37,9 +53,7 @@ func TestSignUp(t *testing.T) {
 	})
 
 	t.Run("normalDB", func(t *testing.T) {
-		db := storage.NewDatabase()
-		loginService := service.NewLoginService(db, time.Hour)
-		mux := NewRouter(db, loginService)
+		mux := muxInit(t)
 		req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(`{"email":"test@example.com","password":"Testpass123!"}`))
 		req.Header.Set("Content-Type", "application/json")
 
@@ -93,9 +107,7 @@ func TestSignUp(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			db := storage.NewDatabase()
-			loginService := service.NewLoginService(db, time.Hour)
-			mux := NewRouter(db, loginService)
+			mux := muxInit(t)
 			req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(tt.body))
 			rr := httptest.NewRecorder()
 			req.Header.Set("Content-Type", "application/json")

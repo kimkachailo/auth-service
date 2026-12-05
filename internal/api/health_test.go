@@ -1,21 +1,14 @@
-package http_test
+package api_test
 
 import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
-
-	myhttp "github.com/kimkachailo/auth-service/internal/http"
-	"github.com/kimkachailo/auth-service/internal/service"
-	"github.com/kimkachailo/auth-service/internal/storage"
 )
 
 func TestHealthRoute(t *testing.T) {
-	db := storage.NewDatabase()
-	loginService := service.NewLoginService(db, time.Hour)
-	mux := myhttp.NewRouter(db, loginService)
+	mux := muxInit(t)
 	tests := []struct {
 		name   string
 		method string

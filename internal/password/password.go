@@ -1,4 +1,4 @@
-package hash
+package password
 
 import (
 	"errors"
@@ -21,7 +21,7 @@ var (
 
 var ErrInvalidPassword = errors.New("invalid password")
 
-func ValidatePassword(pass string) (string, error) {
+func Validate(pass string) (string, error) {
 	if len(pass) < minPassLen || len(pass) > maxPassLen {
 		return "", ErrInvalidPassword
 	}
@@ -32,8 +32,8 @@ func ValidatePassword(pass string) (string, error) {
 	return pass, nil
 }
 
-func HashPassword(pass string) (string, error) {
-	pass, err := ValidatePassword(pass)
+func Hash(pass string) (string, error) {
+	pass, err := Validate(pass)
 	if err != nil {
 		return "", ErrInvalidPassword
 	}

@@ -10,21 +10,23 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kimkachailo/auth-service/internal/api"
 	"github.com/kimkachailo/auth-service/internal/config"
-	myhttp "github.com/kimkachailo/auth-service/internal/http"
+	"github.com/kimkachailo/auth-service/internal/repository"
 	"github.com/kimkachailo/auth-service/internal/server"
 	"github.com/kimkachailo/auth-service/internal/service"
-	"github.com/kimkachailo/auth-service/internal/storage"
 )
 
-func Run(db *storage.Database) error {
+func Run() error {
 	cfg, err := config.Init()
 	if err != nil {
 		return err
 	}
-	loginService := service.NewLoginService(db, cfg.Auth.TTL)
-	handler := myhttp.NewRouter(db, loginService)
-	srv := server.NewServer(cfg, handler)
+	userRepo := repository.NewUserRepo()
+	sessionRepo := repository.NewSessionRepo(cfg.Auth.TTL)
+	authService := service.NewAuthService(userRepo, sessionRepo)
+	handler := api.NewHandler(authService)
+	srv := server.New(cfg.HTTP, handler.Routes())
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	slog.Info("starting server", "addr", cfg.HTTP.Addr)

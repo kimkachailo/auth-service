@@ -1,4 +1,4 @@
-package http_test
+package api_test
 
 import (
 	"encoding/json"
@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	myhttp "github.com/kimkachailo/auth-service/internal/http"
+	"github.com/kimkachailo/auth-service/internal/api"
+	"github.com/kimkachailo/auth-service/internal/repository"
 	"github.com/kimkachailo/auth-service/internal/service"
-	"github.com/kimkachailo/auth-service/internal/storage"
 )
 
 func login(t *testing.T, mux http.Handler) string {
@@ -37,7 +37,7 @@ func login(t *testing.T, mux http.Handler) string {
 
 func checkProfile(t *testing.T, mux http.Handler, token string) {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/me", strings.NewReader(""))
+	req := httptest.NewRequest(http.MethodGet, "/users/me", strings.NewReader(""))
 	rr := httptest.NewRecorder()
 	req.Header.Set("Authorization", "Bearer "+token)
 	mux.ServeHTTP(rr, req)
@@ -51,7 +51,7 @@ func checkProfile(t *testing.T, mux http.Handler, token string) {
 		CreatedAt string `json:"createdAt"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&user); err != nil {
-		t.Fatalf("decode /me: %v", err)
+		t.Fatalf("decode /users/me: %v", err)
 	}
 	if user.Email != "test@example.com" {
 		t.Errorf("user email: got %s; want test@example.com", user.Email)
@@ -59,10 +59,12 @@ func checkProfile(t *testing.T, mux http.Handler, token string) {
 }
 
 func TestSessionLifecycle(t *testing.T) {
-	db := storage.NewDatabase()
-	loginService := service.NewLoginService(db, time.Hour)
-	mux := myhttp.NewRouter(db, loginService)
-	_, err := service.SignUp("test@example.com", "Test12345!", db)
+	userRepo := repository.NewUserRepo()
+	sessionRepo := repository.NewSessionRepo(1 * time.Hour)
+	authService := service.NewAuthService(userRepo, sessionRepo)
+	handler := api.NewHandler(authService)
+	mux := handler.Routes()
+	_, err := authService.SignUp("test@example.com", "Test12345!")
 	if err != nil {
 		t.Fatal("signup failed")
 	}
@@ -86,7 +88,7 @@ func TestSessionLifecycle(t *testing.T) {
 	if rr.Body.Len() != 0 {
 		t.Errorf("POST /logout: got %d body bytes; want 0", rr.Body.Len())
 	}
-	req = httptest.NewRequest(http.MethodGet, "/me", strings.NewReader(""))
+	req = httptest.NewRequest(http.MethodGet, "/users/me", strings.NewReader(""))
 	rr = httptest.NewRecorder()
 	req.Header.Set("Authorization", "Bearer "+tokenA)
 	mux.ServeHTTP(rr, req)

@@ -1,4 +1,4 @@
-package storage_test
+package repository_test
 
 import (
 	"errors"
@@ -6,23 +6,23 @@ import (
 	"testing"
 
 	"github.com/kimkachailo/auth-service/internal/domain"
-	"github.com/kimkachailo/auth-service/internal/storage"
+	"github.com/kimkachailo/auth-service/internal/repository"
 )
 
-func createUser(t *testing.T, email string, hash string, timeStamp string) *storage.Database {
+func createUser(t *testing.T, email string, hash string, timeStamp string) *repository.UserMemory {
 	t.Helper()
-	db := storage.NewDatabase()
-	if _, err := db.AddUser(email, hash, timeStamp); err != nil {
+	userRepo := repository.NewUserRepo()
+	if _, err := userRepo.AddUser(email, hash, timeStamp); err != nil {
 		t.Fatalf("add user: got %v; want nil", err)
 	}
-	user, err := db.FindUserByEmail(email)
+	user, err := userRepo.FindUserByEmail(email)
 	if err != nil {
 		t.Errorf("search email: got %v; want nil", err)
 	}
 	if user.Email != email {
 		t.Fatalf("search email: got %s; want %s", user.Email, email)
 	}
-	return db
+	return userRepo
 }
 
 func TestStorage(t *testing.T) {
@@ -34,7 +34,7 @@ func TestStorage(t *testing.T) {
 		}
 		user, err := db.FindUserByID(1)
 		if err != nil {
-			t.Errorf("search id: got %v; want nil", err)
+			t.Fatalf("search id: got %v; want nil", err)
 		}
 		if user.ID != 1 {
 			t.Fatalf("search id: got %d; want 1", user.ID)
@@ -56,14 +56,14 @@ func TestStorage(t *testing.T) {
 	})
 
 	t.Run("concurrent duplicates", func(t *testing.T) {
-		db := storage.NewDatabase()
+		userRepo := repository.NewUserRepo()
 		var wg sync.WaitGroup
 		result := make([]error, 5)
 		wg.Add(5)
 		for i := 0; i < 5; i++ {
 			go func(j int) {
 				defer wg.Done()
-				_, err := db.AddUser("same@example.com", "hash", "timeStamp")
+				_, err := userRepo.AddUser("same@example.com", "hash", "timeStamp")
 				if err != nil {
 					result[j] = err
 				}

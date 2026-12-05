@@ -11,15 +11,15 @@ type Server struct {
 	httpServer *http.Server
 }
 
-func NewServer(cfg *config.Config, handler http.Handler) *Server {
+func New(cfg config.HTTP, handler http.Handler) *Server {
 	return &Server{
 		httpServer: &http.Server{
-			Addr:              cfg.HTTP.Addr,
+			Addr:              cfg.Addr,
 			Handler:           handler,
-			MaxHeaderBytes:    cfg.HTTP.MaxHeaderKiB * 1024,
-			ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
-			ReadTimeout:       cfg.HTTP.ReadTimeout,
-			WriteTimeout:      cfg.HTTP.WriteTimeout,
+			MaxHeaderBytes:    cfg.MaxHeaderKiB * 1024,
+			ReadHeaderTimeout: cfg.ReadHeaderTimeout,
+			ReadTimeout:       cfg.ReadTimeout,
+			WriteTimeout:      cfg.WriteTimeout,
 		},
 	}
 }
