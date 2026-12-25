@@ -64,7 +64,7 @@ func TestSessionLifecycle(t *testing.T) {
 	authService := service.NewAuthService(userRepo, sessionRepo)
 	handler := api.NewHandler(authService)
 	mux := handler.Routes()
-	_, err := authService.SignUp("test@example.com", "Test12345!")
+	_, err := authService.SignUp(t.Context(), "test@example.com", "Test12345!")
 	if err != nil {
 		t.Fatal("signup failed")
 	}

@@ -9,13 +9,13 @@ import (
 	"github.com/kimkachailo/auth-service/internal/repository"
 )
 
-func createUser(t *testing.T, email string, hash string, timeStamp string) *repository.UserMemory {
+func createUser(t *testing.T, email string, hash string) *repository.UserMemory {
 	t.Helper()
 	userRepo := repository.NewUserRepo()
-	if _, err := userRepo.AddUser(email, hash, timeStamp); err != nil {
+	if _, err := userRepo.AddUser(t.Context(), email, hash); err != nil {
 		t.Fatalf("add user: got %v; want nil", err)
 	}
-	user, err := userRepo.FindUserByEmail(email)
+	user, err := userRepo.FindUserByEmail(t.Context(), email)
 	if err != nil {
 		t.Errorf("search email: got %v; want nil", err)
 	}
@@ -27,26 +27,26 @@ func createUser(t *testing.T, email string, hash string, timeStamp string) *repo
 
 func TestStorage(t *testing.T) {
 	t.Run("add and search", func(t *testing.T) {
-		db := createUser(t, "user@example.com", "hash", "timeStamp")
+		db := createUser(t, "user@example.com", "hash")
 
-		if _, err := db.FindUserByEmail("missing@example.com"); !errors.Is(err, domain.ErrUserNotFound) {
+		if _, err := db.FindUserByEmail(t.Context(), "missing@example.com"); !errors.Is(err, domain.ErrUserNotFound) {
 			t.Errorf("search email: got %v; want %v", err, domain.ErrUserNotFound)
 		}
-		user, err := db.FindUserByID(1)
+		user, err := db.FindUserByID(t.Context(), 1)
 		if err != nil {
 			t.Fatalf("search id: got %v; want nil", err)
 		}
 		if user.ID != 1 {
 			t.Fatalf("search id: got %d; want 1", user.ID)
 		}
-		if _, err := db.FindUserByID(1111); !errors.Is(err, domain.ErrUserNotFound) {
+		if _, err := db.FindUserByID(t.Context(), 1111); !errors.Is(err, domain.ErrUserNotFound) {
 			t.Errorf("search id: got %v; want %v", err, domain.ErrUserNotFound)
 		}
 
 	})
 	t.Run("add duplicate", func(t *testing.T) {
-		db := createUser(t, "user@example.com", "someHash", "timeStamp")
-		_, err := db.AddUser("user@example.com", "someHash", "timeStamp")
+		db := createUser(t, "user@example.com", "someHash")
+		_, err := db.AddUser(t.Context(), "user@example.com", "someHash")
 		if err == nil {
 			t.Fatalf("add duplicate: got nil; want %v", domain.ErrEmailAlreadyExists)
 		}
@@ -63,7 +63,7 @@ func TestStorage(t *testing.T) {
 		for i := 0; i < 5; i++ {
 			go func(j int) {
 				defer wg.Done()
-				_, err := userRepo.AddUser("same@example.com", "hash", "timeStamp")
+				_, err := userRepo.AddUser(t.Context(), "same@example.com", "hash")
 				if err != nil {
 					result[j] = err
 				}

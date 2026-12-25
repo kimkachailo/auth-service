@@ -12,6 +12,7 @@ import (
 
 	"github.com/kimkachailo/auth-service/internal/api"
 	"github.com/kimkachailo/auth-service/internal/config"
+	"github.com/kimkachailo/auth-service/internal/database"
 	"github.com/kimkachailo/auth-service/internal/repository"
 	"github.com/kimkachailo/auth-service/internal/server"
 	"github.com/kimkachailo/auth-service/internal/service"
@@ -22,8 +23,13 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	userRepo := repository.NewUserRepo()
-	sessionRepo := repository.NewSessionRepo(cfg.Auth.TTL)
+	pool, err := database.New(&cfg.Database)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	userRepo := repository.NewUserPostgresRepo(pool)
+	sessionRepo := repository.NewSessionPostgresRepo(pool, cfg.Auth.TTL)
 	authService := service.NewAuthService(userRepo, sessionRepo)
 	handler := api.NewHandler(authService)
 	srv := server.New(cfg.HTTP, handler.Routes())

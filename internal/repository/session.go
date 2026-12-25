@@ -1,7 +1,7 @@
 package repository
 
 import (
-	"crypto/sha256"
+	"context"
 	"log/slog"
 	"sync"
 	"time"
@@ -15,7 +15,7 @@ type SessionMemory struct {
 	mu       sync.RWMutex
 }
 
-func (s *SessionMemory) AddSession(userID int, tokenHash [32]byte) domain.Session {
+func (s *SessionMemory) AddSession(_ context.Context, userID int, tokenHash [32]byte) (domain.Session, error) {
 	createdAt := time.Now()
 	expiresAt := createdAt.Add(s.ttl)
 	session := domain.Session{
@@ -27,23 +27,24 @@ func (s *SessionMemory) AddSession(userID int, tokenHash [32]byte) domain.Sessio
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sessions[session.TokenHash] = session
-	return session
+	return session, nil
 }
 
-func (s *SessionMemory) FindSession(token string) (domain.Session, error) {
+func (s *SessionMemory) FindSession(_ context.Context, tokenHash [32]byte) (domain.Session, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	session, ok := s.sessions[sha256.Sum256([]byte(token))]
+	session, ok := s.sessions[tokenHash]
 	if !ok {
 		return domain.Session{}, domain.ErrSessionNotFound
 	}
 	return session, nil
 }
 
-func (s *SessionMemory) DeleteSession(tokenHash [32]byte) {
+func (s *SessionMemory) DeleteSession(_ context.Context, tokenHash [32]byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.sessions, tokenHash)
+	return nil
 }
 
 func NewSessionRepo(ttl time.Duration) *SessionMemory {

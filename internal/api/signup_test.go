@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -19,7 +20,7 @@ type failingDB struct {
 	*repository.UserMemory
 }
 
-func (failingDB) AddUser(_, _, _ string) (domain.User, error) {
+func (failingDB) AddUser(_ context.Context, _ string, _ string) (domain.User, error) {
 	return domain.User{}, errors.New("storage unavailable")
 }
 

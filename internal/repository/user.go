@@ -1,8 +1,10 @@
 package repository
 
 import (
+	"context"
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/kimkachailo/auth-service/internal/domain"
 )
@@ -13,7 +15,7 @@ type UserMemory struct {
 	mu         sync.RWMutex
 }
 
-func (u *UserMemory) AddUser(emailAddress string, pHash string, timeStamp string) (domain.User, error) {
+func (u *UserMemory) AddUser(_ context.Context, emailAddress string, pHash string) (domain.User, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	for _, v := range u.users {
@@ -26,12 +28,12 @@ func (u *UserMemory) AddUser(emailAddress string, pHash string, timeStamp string
 		ID:           u.lastUserID,
 		Email:        emailAddress,
 		PasswordHash: pHash,
-		CreatedAt:    timeStamp,
+		CreatedAt:    time.Now().UTC().Truncate(time.Second),
 	}
 	return u.users[u.lastUserID], nil
 }
 
-func (u *UserMemory) FindUserByID(ID int) (domain.User, error) {
+func (u *UserMemory) FindUserByID(_ context.Context, ID int) (domain.User, error) {
 	u.mu.RLock()
 	defer u.mu.RUnlock()
 	v, ok := u.users[ID]
@@ -41,7 +43,7 @@ func (u *UserMemory) FindUserByID(ID int) (domain.User, error) {
 	return domain.User{}, domain.ErrUserNotFound
 }
 
-func (u *UserMemory) FindUserByEmail(emailAddress string) (domain.User, error) {
+func (u *UserMemory) FindUserByEmail(_ context.Context, emailAddress string) (domain.User, error) {
 	u.mu.RLock()
 	defer u.mu.RUnlock()
 	for k, v := range u.users {

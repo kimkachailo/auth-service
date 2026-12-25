@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -13,11 +14,11 @@ import (
 )
 
 type AuthService interface {
-	SignUp(emailAddress, pass string) (domain.User, error)
-	Login(emailAddress, password string) (string, time.Time, error)
-	Logout(tokenHash [32]byte)
-	FindUserByID(ID int) (domain.User, error)
-	FindSession(token string) (domain.Session, error)
+	SignUp(ctx context.Context, emailAddress, pass string) (domain.User, error)
+	Login(ctx context.Context, emailAddress, password string) (string, time.Time, error)
+	Logout(ctx context.Context, tokenHash [32]byte) error
+	FindUserByID(ctx context.Context, ID int) (domain.User, error)
+	FindSession(ctx context.Context, token string) (domain.Session, error)
 }
 
 type Handler interface {
@@ -70,7 +71,7 @@ func (h *handler) postSignUp(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	user, err := h.authService.SignUp(input.Email, input.Password)
+	user, err := h.authService.SignUp(r.Context(), input.Email, input.Password)
 	if err != nil {
 		if errors.Is(err, email.ErrInvalidEmail) {
 			http.Error(w, email.ErrInvalidEmail.Error(), http.StatusBadRequest)
@@ -108,7 +109,7 @@ func (h *handler) postLogin(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	token, expiresAt, err := h.authService.Login(input.Email, input.Password)
+	token, expiresAt, err := h.authService.Login(r.Context(), input.Email, input.Password)
 	if err != nil {
 		if errors.Is(err, domain.ErrWrongEmailOrPass) {
 			http.Error(w, domain.ErrWrongEmailOrPass.Error(), http.StatusUnauthorized)
@@ -139,16 +140,22 @@ func (h *handler) getMe(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	user, err := h.authService.FindUserByID(session.UserID)
+	user, err := h.authService.FindUserByID(r.Context(), session.UserID)
 	if err != nil {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		if errors.Is(err, domain.ErrUserNotFound) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		slog.Error("get profile failed", "route", "/users/me", "err", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
+
 	}
 
 	var output struct {
-		ID        int    `json:"id"`
-		Email     string `json:"email"`
-		CreatedAt string `json:"createdAt"`
+		ID        int       `json:"id"`
+		Email     string    `json:"email"`
+		CreatedAt time.Time `json:"createdAt"`
 	}
 	output.ID = user.ID
 	output.Email = user.Email
@@ -167,6 +174,10 @@ func (h *handler) postLogOut(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	h.authService.Logout(session.TokenHash)
+	if err := h.authService.Logout(r.Context(), session.TokenHash); err != nil {
+		slog.Error("logout failed", "err", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
