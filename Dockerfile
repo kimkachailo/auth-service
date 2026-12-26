@@ -8,7 +8,7 @@ RUN go mod download
 
 COPY . .
 
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o app ./cmd/auth-service
+RUN CGO_ENABLED=0 go build -o app ./cmd/auth-service
 
 FROM alpine:3.24.4
 
@@ -22,6 +22,6 @@ COPY configs/main.yml ./configs/main.yml
 
 USER appuser
 
-EXPOSE 8000
+EXPOSE 8080
 
 CMD ["./app"]

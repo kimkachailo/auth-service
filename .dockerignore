@@ -1,3 +1,10 @@
 .gitignore
 .git
+.github
 .env
+.env.example
+Makefile
+migrations
+*.exe
+README.md
+docker-compose.yml
